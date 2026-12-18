@@ -16,7 +16,7 @@
   같은 우선순위의 후보가 여럿이면 파일의 첫 행을 쓰고 ``conflicts``에 기록한다(평균하지 않음).
 - ``available_date`` = 결산기준일 + 45일(1Q–3Q), + 90일(4Q). 법정 제출 기한 기준이다.
 - 파생 항목: ``지배당기순이익``(지배 귀속 줄이 있으면 그 값, 없으면 당기순이익),
-  ``지배자본총계``(자본총계 − |비지배지분|). 4Q의 3M 값은 ``FY − 3Q YTD``로 만든다(손익·현금흐름).
+  ``지배자본총계``(자본총계 − 비지배지분, 부호 그대로). 4Q의 3M 값은 ``FY − 3Q YTD``로 만든다(손익·현금흐름).
 - 단위(10^k) 오기입 보고서는 파생 전에 보정한다(``kquant.fin.quality``, 판정표는 ``BuildReport.scale_flags``).
 """
 
@@ -168,20 +168,31 @@ def build_period(
     return out, {"unparsable": unparsable, "conflicts": conflicts}
 
 
+OWNER_KEY = ["symbol", "fiscal_year", "fiscal_q", "period_end", "basis"]
+
+
+def owner_equity(long: pd.DataFrame) -> pd.DataFrame:
+    """지배자본총계 행 = 자본총계 − 비지배지분(부호 그대로).
+
+    비지배지분은 종속회사 누적결손이면 음수가 정상이다. 절댓값을 빼면 그런 기업의 지배자본이 과소 계산된다
+    (2026-12-18 수정, 이전에는 ``|비지배지분|``을 뺐다).
+    """
+    eq = long[long["item"] == "자본총계"]
+    nci = long[long["item"] == NCI_EQUITY][OWNER_KEY + ["value"]].rename(columns={"value": "nci"})
+    b = eq.merge(nci, on=OWNER_KEY, how="left")
+    b["value"] = (b["value"] - b["nci"].fillna(0)).astype("int64")
+    b["item"] = "지배자본총계"
+    return b[LONG_COLUMNS]
+
+
 def _add_owner_items(long: pd.DataFrame) -> pd.DataFrame:
     """지배당기순이익, 지배자본총계 파생 행을 추가하고 원천 보조 항목(지배 NI, 비지배지분)은 남긴다."""
-    k = ["symbol", "fiscal_year", "fiscal_q", "period_end", "basis"]
     ni = long[long["item"] == "당기순이익"]
-    own = long[long["item"] == OWNER_NI][k + ["value"]].rename(columns={"value": "own"})
-    a = ni.merge(own, on=k, how="left")
+    own = long[long["item"] == OWNER_NI][OWNER_KEY + ["value"]].rename(columns={"value": "own"})
+    a = ni.merge(own, on=OWNER_KEY, how="left")
     a["value"] = a["own"].fillna(a["value"]).astype("int64")
     a["item"] = "지배당기순이익"
-    eq = long[long["item"] == "자본총계"]
-    nci = long[long["item"] == NCI_EQUITY][k + ["value"]].rename(columns={"value": "nci"})
-    b = eq.merge(nci, on=k, how="left")
-    b["value"] = (b["value"] - b["nci"].abs().fillna(0)).astype("int64")
-    b["item"] = "지배자본총계"
-    return pd.concat([long, a[LONG_COLUMNS], b[LONG_COLUMNS]], ignore_index=True)
+    return pd.concat([long, a[LONG_COLUMNS], owner_equity(long)], ignore_index=True)
 
 
 def _add_q4_3m(long: pd.DataFrame) -> pd.DataFrame:

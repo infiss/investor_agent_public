@@ -84,6 +84,19 @@ def test_missing_quarter_gives_nan_not_stale_value():
     assert s["매출액_q"] == 600
 
 
+def test_quarter_prefers_ytd_difference_over_raw_3m():
+    """원본 3M이 누적과 어긋나면 누적 차분을 쓴다. 직전 분기가 없어 차분을 못 만들면 원본 3M을 쓴다."""
+    long = _long(_company("A", 12))
+    bad = (long["item"] == "매출액") & (long["basis"] == "3M") & (long["period_end"] == pd.Timestamp("2025-06-30"))
+    long.loc[bad, "value"] = -999  # 2Q 3개월 칸 오기입
+    s = snapshot(long, "2025-08-14").set_index("symbol").loc["A"]
+    assert s["매출액_q"] == 600  # YTD(2Q) − YTD(1Q)
+
+    gap = _long(_company("C", 12, skip={(2025, "1Q")}))
+    s = snapshot(gap, "2025-08-14").set_index("symbol").loc["C"]
+    assert s["매출액_q"] == 600  # 2025 1Q 없음 → 원본 3M
+
+
 def test_nothing_available():
     long = _long(_company("A", 12))
     assert snapshot(long, "2024-01-01").empty

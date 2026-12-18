@@ -6,7 +6,9 @@
 - 기준 보고서: 종목마다 ``available_date <= as_of``인 행 중 가장 최근 ``period_end``.
   그 보고서에 없는 항목은 이전 보고서로 채우지 않고 NaN으로 둔다.
 - 손익·현금흐름(flow) 항목, 기준 보고서의 회계 분기를 q(1–4)라 할 때:
-    - ``{항목}_q``   분기 3개월 값. 3M 행이 없으면(2Q·3Q 현금흐름) ``YTD(t) − YTD(t−3개월)``.
+    - ``{항목}_q``   분기 3개월 값. 1Q는 YTD, 2Q·3Q는 누적 차분 ``YTD(t) − YTD(t−3개월)``을 먼저 쓰고
+                     차분을 만들 수 없을 때만 원본 3M 행을 쓴다. 4Q는 ``FY − 3Q YTD``로 만든 3M 행.
+                     (2026-12-18 변경: 원본 3개월 컬럼이 누적과 어긋나는 보고서가 있어 TTM·FY와 같은 누적 기준으로 통일)
     - ``{항목}_ttm`` 최근 12개월. q=4이면 FY, 아니면 ``YTD(t) + FY(t−3q개월) − YTD(t−12개월)``.
     - ``{항목}_fy``  직전 완결 회계연도 값. q=4이면 그 FY, 아니면 ``FY(t−3q개월)``.
 - 재무상태표(instant) 항목: ``{항목}`` = 기준 보고서 시점값.
@@ -58,8 +60,9 @@ def _flow(lk: _Lookup, pe: pd.Series, q: pd.Series, item: str) -> dict[str, np.n
     ytd = lk.get(pe, item, np.where(is4, "FY", "YTD").astype(object))
     m3 = lk.get(pe, item, "3M")
     prev_ytd = lk.get(_months_before(pe, 3), item, "YTD")
-    m3 = np.where(np.isnan(m3) & (q == 1).to_numpy(), ytd, m3)
-    m3 = np.where(np.isnan(m3) & q.isin([2, 3]).to_numpy(), ytd - prev_ytd, m3)
+    # 누적 기준 우선: 1Q는 YTD, 2Q·3Q는 누적 차분. 만들 수 없으면(직전 분기 없음) 원본 3M. 4Q는 3M(= FY − 3Q YTD).
+    diff = np.where((q == 1).to_numpy(), ytd, np.where(q.isin([2, 3]).to_numpy(), ytd - prev_ytd, np.nan))
+    m3 = np.where(is4, m3, np.where(np.isnan(diff), m3, diff))
     fy_prev = lk.get(_months_before(pe, 3 * q.where(~is4, 0)), item, "FY")
     ytd_1y = lk.get(_months_before(pe, 12), item, "YTD")
     ttm = np.where(is4, ytd, ytd + fy_prev - ytd_1y)

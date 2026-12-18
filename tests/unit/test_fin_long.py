@@ -47,7 +47,7 @@ def test_net_income_not_mixed_with_cash_flow(tmp_path):
     assert _val(long, "당기순이익", "YTD") == 25
     assert _val(long, "영업활동현금흐름", "YTD") == 40
     assert _val(long, "지배당기순이익", "3M") == 10  # 지배 귀속 줄 없음 → 당기순이익
-    assert _val(long, "지배자본총계", "instant") == 900
+    assert _val(long, "지배자본총계", "instant") == 1100  # 비지배지분 −100은 부호 그대로 뺀다
     assert _val(long, "자본금", "instant") == 9  # 표준 항목명이 추가 항목명보다 우선
     row = long[long.item == "당기순이익"].iloc[0]
     assert row["available_date"] == pd.Timestamp("2024-08-14")  # 6/30 + 45일
