@@ -57,7 +57,7 @@ src/kquant/         코어 패키지 (Hermes를 모른다)
   backtest/         백테스트 엔진과 그리드(grid.yaml, 증분 계산)
   reports/          HTML 리포트
   service.py        공개 도구의 진입점(모든 응답에 고지)
-  mcp_server.py     공개 MCP 서버(stdio, 읽기 전용 도구 5개)
+  mcp_server.py     공개 MCP 서버(stdio, 읽기 전용 도구 4개)
 hermes/             Hermes 공개 프로필 설정 예시, 대화 규칙(SOUL.md), 로컬 웹 채팅·공개 컨테이너 compose
 tests/              단위(합성 데이터)·레드팀(주입·시점 편향·노출 도구)·통합(실데이터, 없으면 skip)
 docs/               설계 문서(spec), 목표 정의(intent)
@@ -128,7 +128,7 @@ uv run kquant report '{\"strategy\": \"value\", \"n\": 10, \"start_year\": 2018,
 리포트는 `dataset/reports/report-….html`로 저장되며 브라우저로 엽니다. 결과의 `display`가 사람이 읽는 값(예: `55.95조`)입니다.
 
 ### 4. 대화형으로 쓰기 ① — MCP를 지원하는 AI 클라이언트에 연결 (가장 간단)
-이 저장소는 표준 MCP 서버(`uv run kquant-mcp`, stdio, 읽기 전용 도구 5개)를 제공합니다. 저장소 루트의 `.mcp.json`에 등록되어 있어
+이 저장소는 표준 MCP 서버(`uv run kquant-mcp`, stdio, 읽기 전용 도구 4개)를 제공합니다. 저장소 루트의 `.mcp.json`에 등록되어 있어
 Claude Code처럼 프로젝트 `.mcp.json`을 읽는 클라이언트는 저장소 폴더에서 열기만 하면 연결됩니다.
 다른 MCP 클라이언트는 명령 `uv`, 인자 `["--directory", "<저장소 절대경로>", "run", "kquant-mcp"]`로 등록합니다.
 이 방식에는 대화 규칙(`hermes/SOUL.md`)이 자동으로 적용되지 않으니, 필요하면 그 내용을 클라이언트의 지시문에 넣습니다.
@@ -151,26 +151,16 @@ Claude Code처럼 프로젝트 `.mcp.json`을 읽는 클라이언트는 저장�
      ```
 4. 터미널에서 바로 대화: `hermes -p kquantpub chat`
 5. 웹 채팅을 쓰려면 게이트웨이를 켜 둡니다(별도 창): `hermes -p kquantpub gateway run`.
-   로그에 `MCP: 5 tool(s)`와 `API server listening on http://127.0.0.1:8643`이 보이면 준비된 것입니다.
+   로그에 `MCP: 4 tool(s)`와 `API server listening on http://127.0.0.1:8643`이 보이면 준비된 것입니다.
 6. 점검(선택): 다른 창에서 `HERMES_API_KEY`에 위 키를 넣고 `uv run kquant check-hermes` → `"ok": true`, `"names": []`이면 내장 도구가 하나도 켜져 있지 않습니다.
 
-### 6. 웹 채팅 화면 (Open WebUI, Docker 필요)
-Docker Desktop을 켜고 5단계 게이트웨이가 떠 있는 상태에서 실행합니다. 처음에는 이미지(수 GB)를 받느라 몇 분 걸립니다.
+### 6. 웹 채팅 화면 (Windows 로컬, Docker 불필요)
 
-bash:
-```bash
-export HERMES_API_KEY=<5단계의 API_SERVER_KEY>
-docker compose -f hermes/compose.webui.local.yaml up -d
-```
-PowerShell:
-```powershell
-$env:HERMES_API_KEY = "<5단계의 API_SERVER_KEY>"
-docker compose -f hermes/compose.webui.local.yaml up -d
-```
-브라우저에서 `http://127.0.0.1:3000` → 모델 `kquantpub`을 고르고 대화합니다. 리포트 링크는 `http://127.0.0.1:8650/…`로 열립니다.
-화면 상단에는 "투자 권유가 아닙니다" 고지 배너가 항상 표시됩니다(×로 닫아도 새로고침하면 다시 나타납니다).
-끄기: `docker compose -f hermes/compose.webui.local.yaml down`, 게이트웨이 창에서 Ctrl+C.
-이 구성은 **로그인 없이 내 PC(127.0.0.1)에서만** 열립니다. 외부에 공개하려면 인증·요청 제한·TLS를 따로 갖춰야 합니다([`hermes/README.md`](hermes/README.md)).
+로컬 시연 환경을 준비한 PC에서는 `hermes/run-native-webui.cmd`를 더블 클릭합니다. 실행 창이 Hermes 게이트웨이, 리포트 서버, Open WebUI를 차례로 시작하고 `http://127.0.0.1:3000`을 엽니다. 모델 `kquantpub`을 선택합니다. 끝낼 때는 실행 창에서 Ctrl+C를 누릅니다.
+
+이 실행기는 준비된 `.venv-demo`(kquant), `.webui-local/venv`(Open WebUI 0.14.3, Python 3.12), `kquantpub` 프로필과 데이터가 있어야 합니다. 새 PC에서는 별도로 설치·설정해야 합니다. Open WebUI는 Windows 1인 시연 구성으로 127.0.0.1에서만 수신하며 로그인은 꺼져 있습니다. **외부 공개용이 아닙니다.** 채팅 전용이므로 파일 업로드 기반 RAG/임베딩은 구성하지 않았습니다. HTML 리포트는 `127.0.0.1:8650`에서 제공됩니다. OpenAI API 호출에는 인터넷과 비용이 필요합니다.
+
+설치 및 작동 방식은 [`hermes/README.md`](hermes/README.md)의 Windows 로컬 시연 절을 참고하세요. 이전 Docker 구성은 선택 예시로 남아 있으며 이 실행기에 필요하지 않습니다.
 
 ### 7. 데이터 갱신 (선택)
 `uv run kquant update-prices`(올해 시세 + 수정계수 이벤트) → `uv run kquant run-grid`(진행 중인 기간만 다시 계산).

@@ -8,27 +8,26 @@ kquant 코어는 Hermes를 모른다. Hermes는 `kquant-public` MCP 서버(stdio
 | `config.local.example.yaml` | **내 PC에서 직접 실행**할 때의 프로필 config.yaml(MCP를 `uv --directory <저장소> run kquant-mcp`로 띄움) — 순서는 저장소 README "로컬에서 실행하기" |
 | `config.example.yaml` | 공개 프로필 config.yaml(MCP 서버 등록·`tools.include`·`platform_toolsets`·standalone)과 .env 키 — Hermes v0.22.2에서 확인 |
 | `compose.public.example.yaml`, `Dockerfile.public` | 공개 Hermes 게이트웨이 + kquant MCP 한 컨테이너 — **초안(미검증)**, 클라우드 배포 준비 때 빌드·검증 |
-| `compose.webui.local.yaml` | **로컬 1인 채팅**: Open WebUI(웹 채팅, 127.0.0.1:3000) + 리포트 정적 서버(127.0.0.1:8650) — 이 PC 전용 |
+| `run-native-webui.cmd`, `run_native_webui.py` | **Windows 로컬 1인 채팅**: Docker 없이 Open WebUI·Hermes·리포트 서버 실행 |
+| `compose.webui.local.yaml` | 선택 사항: 이전 Docker 기반 로컬 웹 구성 |
 | `../.mcp.json` | Claude Code에서 같은 서버를 붙여 E2E 확인 |
 
-## 로컬에서 웹 채팅으로 쓰기 (1인, 2026-11-10)
-브라우저 `http://127.0.0.1:3000` → Open WebUI → Hermes `kquantpub` 게이트웨이(:8643) → kquant MCP. 리포트 링크는 `http://127.0.0.1:8650/…`로 새 탭에서 열린다.
-1. Docker Desktop 실행(`docker info`가 되는지 확인).
-2. Hermes 프로필 `kquantpub`의 `config.yaml` → `mcp_servers.kquant-public.env`에 `KQUANT_REPORT_BASE_URL: http://127.0.0.1:8650`
-   (compose `mcp` 서비스가 이 값을 컨테이너로 넘긴다. 없으면 응답에 파일명만 나온다).
-3. 별도 창에서 `hermes -p kquantpub gateway run`(켜 둔다).
-4. 저장소 루트에서(PowerShell):
-   ```powershell
-   $env:HERMES_API_KEY = (Get-Content "$env:LOCALAPPDATA\hermes\profiles\kquantpub\.env" | Select-String '^API_SERVER_KEY=').Line.Split('=',2)[1]
-   docker compose -f hermes/compose.webui.local.yaml up -d
-   ```
-   첫 실행은 Open WebUI가 내장 모델 파일을 받느라 1분 정도 걸린다. 모델 목록의 `kquantpub`을 고르고 대화한다.
-   화면 상단에 "투자 권유가 아닙니다" 고지 배너가 항상 보인다(`WEBUI_BANNERS`, 닫아도 새로고침·재접속하면 다시 표시 — 모델이 도구 없이 답할 때 고지를 빠뜨려도 남게, 2026-11-13).
-   Open WebUI 설정은 compose 환경변수에서만 읽는다(`ENABLE_PERSISTENT_CONFIG=false`). 관리자 화면에서 바꾼 값은 재시작하면 되돌아간다.
-5. 끄기: `docker compose -f hermes/compose.webui.local.yaml down`, 게이트웨이 창에서 Ctrl+C.
-- 로그인 없이 쓰는 구성(`WEBUI_AUTH=false`)이라 127.0.0.1에만 연다. 제목·태그·후속 질문 자동 생성은 꺼 두었다(요청마다 에이전트가 도구까지 따로 돌기 때문).
-- 시작 순서: Docker → 게이트웨이 → Open WebUI. Docker가 꺼진 채 게이트웨이가 뜨면 kquant 연결이 멈춘 상태로 남는다(게이트웨이 재시작).
-- 공개 배포용이 아니다. 공개 서버에서는 인증·요청 제한·TLS 프록시를 붙이고 Hermes 8643은 내부에만 둔다(아래 "클라우드 서버 운영 메모").
+## Windows 로컬 시연 — Docker 없이 실행
+
+준비된 PC에서 `hermes/run-native-webui.cmd`를 더블 클릭합니다. 실행기가 로컬 Hermes `kquantpub` 게이트웨이(:8643), Python 리포트 서버(:8650), Open WebUI(:3000)를 시작합니다. 브라우저가 열리면 `kquantpub`을 선택합니다. 종료하려면 실행 창에서 Ctrl+C를 누릅니다. 이미 떠 있는 게이트웨이·리포트 서버는 실행기가 소유하거나 종료하지 않습니다.
+
+### 새 PC 준비
+
+- Hermes Agent와 `kquantpub` 프로필을 설치하고 `SOUL.md` 및 MCP 서버, 도구 제한을 설정합니다. 프로필 `.env`에는 OpenAI API 키와 별도의 강력한 `API_SERVER_KEY`를 두고 API 서버는 `127.0.0.1:8643`에만 바인딩합니다. 비밀은 Git에 올리거나 터미널 출력에 남기지 않습니다.
+- 프로젝트 데이터 및 백테스트 그리드가 필요합니다. `.venv-demo`에 kquant와 의존성을 설치하고 MCP 명령은 그 환경의 Python에서 `-m kquant.mcp_server`를 실행하도록 설정합니다. `KQUANT_DATA_DIR` 및 `KQUANT_REPORT_BASE_URL=http://127.0.0.1:8650`을 지정합니다.
+- Open WebUI는 별도 Python **3.12** 가상환경 `.webui-local/venv`에 `open-webui==0.14.3`을 설치합니다. 예: Python 3.12가 `py -3.12`로 설치된 Windows에서 저장소 루트에서 `py -3.12 -m venv .webui-local/venv` 후 `.webui-local/venv/Scripts/python.exe -m pip install open-webui==0.14.3`. FFmpeg도 Open WebUI 환경에서 필요할 수 있습니다.
+- `.webui-local/`에는 Open WebUI 설치·설정·대화 DB·세션 서명 키가 저장되며 Git에서 제외됩니다. 공개하거나 동기화하지 마세요.
+
+로그인 없는 로컬 1인 시연용입니다. 세 서비스는 loopback에만 바인딩하고, 게이트웨이는 별도 키로 인증하며, 브라우저 CORS도 로컬 UI origin으로 제한합니다. 이 구성은 외부에 공개하면 안 됩니다. Open WebUI의 파일 첨부·문서 검색용 임베딩은 구성하지 않은 **채팅 전용** 환경입니다. 리포트 데이터와 대화 내용은 로컬에 남고, OpenAI 대화 요청은 API로 전송되어 과금될 수 있습니다.
+
+### Docker 구성 (선택)
+
+`compose.webui.local.yaml`은 이전 Docker 기반 선택 구성입니다. Windows 로컬 시연 런처에는 필요하지 않습니다.
 
 ## Docker로 배포할 때 (P8)
 저장소 루트의 `Dockerfile`·`compose.yaml`을 쓴다. 이미지에는 코드만 있고 데이터는 `./dataset`을 `/data`로 붙인다.

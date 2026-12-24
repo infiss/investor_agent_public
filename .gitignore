@@ -42,3 +42,6 @@ reports_out/
 
 # 공개 Hermes 컨테이너의 프로필 홈(세션 DB·.env 비밀값 포함, D5 초안)
 hermes/hermes-public-home/
+
+# 로컬 Open WebUI 설치, 대화 기록 및 비밀값
+.webui-local/
